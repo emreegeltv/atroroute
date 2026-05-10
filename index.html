@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AtroRoute</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #1A1A2E;
+    --primary-light: #2D2D44;
+    --accent: #4FC3F7;
+    --accent-bg: rgba(79,195,247,0.12);
+    --red: #1A1A2E;
+    --red-light: #E8EAF0;
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --amber: #EF9F27;
+    --amber-light: #FAEEDA;
+    --bg: #F0F1F5;
+    --surface: #FFFFFF;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.16);
+    --text: #1A1A1A;
+    --text-mid: #5A5A5A;
+    --text-muted: #9A9A9A;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; max-width: 480px; margin: 0 auto; }
+
+  .screen { display: none; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+  .screen.active { animation: fadeIn 0.16s ease; }
+
+  /* APP HEADER */
+  .app-header {
+    background: linear-gradient(135deg, #1A1A2E 0%, #2D2D44 100%);
+    padding: 48px 20px 20px;
+    color: white;
+    position: relative;
+    overflow: hidden;
+    border-radius: 0 0 24px 24px;
+  }
+  .app-header::after {
+    content: '';
+    position: absolute; top: -30px; right: -30px;
+    width: 120px; height: 120px;
+    background: rgba(79,195,247,0.08);
+    border-radius: 50%;
+  }
+  .app-icon-row { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .app-icon { width: 42px; height: 42px; background: rgba(79,195,247,0.15); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .app-header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  .app-header .sub { font-size: 12px; color: rgba(255,255,255,0.45); margin-top: 0; padding-bottom: 0; }
+  .app-stats { display: flex; gap: 10px; margin-top: 14px; position: relative; z-index: 1; }
+  .app-stat { background: rgba(255,255,255,0.07); border-radius: 12px; padding: 9px 14px; text-align: center; flex: 1; }
+  .app-stat .num { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .app-stat .lbl { font-size: 10px; color: rgba(255,255,255,0.45); margin-top: 2px; }
+  .sync-indicator { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 10px; min-height: 16px; position: relative; z-index: 1; }
+  .sync-indicator.ok { color: #A5F5D2; }
+  .sync-indicator.err { color: #FFB4A9; }
+  .sync-indicator.loading { color: rgba(255,255,255,0.5); }
+
+  /* HOME TAB BAR */
+  .home-tab-bar { display: flex; gap: 6px; padding: 0 20px 16px; background: transparent; margin-top: -8px; position: relative; z-index: 2; }
+  .home-tab-btn {
+    flex: 1; padding: 9px 0; font-family: 'DM Sans', sans-serif;
+    font-size: 12px; font-weight: 600; text-align: center;
+    border-radius: 10px; border: none; cursor: pointer; transition: all 0.15s;
+  }
+  .home-tab-btn.active { background: var(--accent); color: #1A1A2E; }
+  .home-tab-btn:not(.active) { background: rgba(45,45,68,0.08); color: var(--text-muted); }
+
+  /* HOME BODY */
+  .home-body { flex: 1; overflow-y: auto; }
+  .home-panel { display: none; padding: 12px 16px 32px; }
+  .home-panel.active { display: block; }
+
+  /* SEARCH */
+  .search-wrap { padding: 12px 0 6px; }
+  .search-wrap input {
+    width: 100%; padding: 10px 14px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); font-family: 'DM Sans', sans-serif;
+    font-size: 14px; color: var(--text); outline: none;
+  }
+  .search-wrap input:focus { border-color: var(--red); }
+
+  /* STORE LIST */
+  .store-group-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    color: var(--text-muted); text-transform: uppercase; padding: 14px 0 6px;
+  }
+  .store-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 13px 14px; margin-bottom: 7px;
+    cursor: pointer; display: flex; align-items: center; gap: 12px;
+    transition: box-shadow 0.15s, transform 0.1s;
+  }
+  .store-item:active { transform: scale(0.98); }
+  .store-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .store-info { flex: 1; min-width: 0; }
+  .store-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .store-brand { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .store-meta { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  .visit-count { background: var(--accent-bg); color: #0288D1; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+  .note-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .chevron { color: var(--text-muted); font-size: 16px; }
+
+  /* WEEKLY PROGRAM */
+  .week-day-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+  .week-day-header { display: flex; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .week-day-header.is-today { background: rgba(79,195,247,0.08); }
+  .week-day-name { font-size: 13px; font-weight: 600; color: var(--text-mid); flex: 1; }
+  .week-day-name.today { color: var(--red); }
+  .week-store-count { font-size: 11px; color: var(--text-muted); }
+  .week-store-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; }
+  .week-store-row:last-child { border-bottom: none; }
+  .week-store-row:active { background: var(--bg); }
+  .week-store-row.visited { background: var(--green-light); }
+  .week-visit-check {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1.5px solid var(--border-strong);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; cursor: pointer;
+  }
+  .week-visit-check.done { background: var(--green); border-color: var(--green); }
+  .week-visit-check.done::after { content: '✓'; color: white; font-size: 12px; font-weight: 600; }
+  .week-store-emoji { font-size: 15px; flex-shrink: 0; }
+  .week-store-info { flex: 1; min-width: 0; }
+  .week-store-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .week-store-time { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--text-muted); margin-top: 1px; }
+  .week-no-stores { padding: 12px 14px; font-size: 12px; color: var(--text-muted); font-style: italic; }
+  .week-hint { font-size: 12px; color: var(--text-muted); text-align: center; padding: 4px 0 12px; }
+
+  /* DETAIL HEADER */
+  .detail-header { background: linear-gradient(135deg, #1A1A2E 0%, #2D2D44 100%); padding: 48px 20px 16px; color: white; position: relative; border-radius: 0 0 20px 20px; overflow: hidden; }
+  .detail-header::after { content: ''; position: absolute; top: -20px; right: -20px; width: 100px; height: 100px; background: rgba(79,195,247,0.06); border-radius: 50%; }
+  .detail-back { position: absolute; top: 48px; left: 14px; background: rgba(255,255,255,0.2); border: none; border-radius: 50%; width: 34px; height: 34px; color: white; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .detail-brand { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; margin-bottom: 3px; padding-left: 46px; }
+  .detail-name { font-size: 18px; font-weight: 600; line-height: 1.3; padding-left: 46px; }
+  .detail-stats { display: flex; gap: 12px; margin-top: 14px; }
+  .detail-stat { text-align: center; background: rgba(255,255,255,0.15); border-radius: 10px; padding: 8px 14px; }
+  .detail-stat .num { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .detail-stat .lbl { font-size: 10px; opacity: 0.8; margin-top: 1px; }
+  .maps-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 12px; margin-left: 46px; position: relative; z-index: 1;
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 20px; padding: 6px 14px;
+    color: white; font-size: 12px; font-weight: 500;
+    font-family: 'DM Sans', sans-serif;
+    text-decoration: none; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .maps-btn:active { background: rgba(255,255,255,0.35); }
+
+  /* DETAIL TABS */
+  .tab-bar { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab-btn { flex: 1; padding: 13px 4px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--text-muted); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.15s; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .detail-body { flex: 1; overflow-y: auto; background: var(--bg); }
+  .tab-panel { display: none; padding: 16px; }
+  .tab-panel.active { display: block; }
+
+  /* SECTIONS */
+  .section { margin-bottom: 20px; }
+  .section-title { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+
+  /* STORE SCHEDULE */
+  .sched-grid { display: flex; flex-direction: column; gap: 6px; }
+  .sched-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; }
+  .sched-day { font-size: 12px; font-weight: 600; width: 32px; color: var(--text-mid); }
+  .sched-day.today { color: var(--red); }
+  .sched-time { flex: 1; font-size: 13px; font-family: 'DM Mono', monospace; color: var(--text); }
+  .sched-time.empty { font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text-muted); font-style: italic; }
+  .sched-edit-btn { background: none; border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 9px; font-size: 11px; color: var(--text-mid); cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .time-inline { display: flex; gap: 6px; align-items: center; flex: 1; flex-wrap: wrap; }
+  .time-inline input[type="time"] { border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text); outline: none; width: 86px; }
+  .time-sep { font-size: 12px; color: var(--text-muted); }
+  .time-save-btn { background: var(--primary); color: var(--accent); border: none; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
+  .time-cancel-btn { background: none; border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px 8px; font-size: 11px; color: var(--text-mid); cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .sched-day-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+  .sched-day-title { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .sched-day-label { font-size: 13px; font-weight: 600; color: var(--text-mid); }
+  .sched-day-label.today { color: var(--red); }
+  .sched-add-btn { background: none; border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 10px; font-size: 11px; color: var(--text-mid); cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .sched-slot { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .sched-slot:last-child { border-bottom: none; }
+  .sched-slot-time { font-size: 12px; font-family: 'DM Mono', monospace; color: var(--text); flex: 1; min-width: 100px; }
+  .sched-slot-proj { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .sched-slot-proj.png { background: #E8F4FD; color: #1565C0; }
+  .sched-slot-proj.mars { background: #FDECEA; color: #C62828; }
+  .sched-slot-proj.both { background: #F3E8FD; color: #6A1B9A; }
+  .sched-slot-proj.bebeto { background: #FCE4EC; color: #C2185B; }
+  .sched-slot-proj.yummate { background: #FFF8E1; color: #F57F17; }
+  .sched-slot-del { background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; padding: 0 2px; margin-left: auto; }
+  .sched-new-row { padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .sched-new-row:last-child { border-bottom: none; }
+  .sched-proj-btns { display: flex; gap: 6px; }
+  .proj-btn { flex: 1; padding: 7px 4px; border: 1.5px solid var(--border-strong); border-radius: 8px; font-size: 12px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; background: var(--surface); transition: all 0.15s; }
+  .proj-btn.sel-png { background: #E8F4FD; border-color: #1565C0; color: #1565C0; }
+  .proj-btn.sel-mars { background: #FDECEA; border-color: #C62828; color: #C62828; }
+  .proj-btn.sel-both { background: #F3E8FD; border-color: #6A1B9A; color: #6A1B9A; }
+  .proj-btn.sel-bebeto { background: #FCE4EC; border-color: #C2185B; color: #C2185B; }
+  .proj-btn.sel-yummate { background: #FFF8E1; border-color: #F57F17; color: #F57F17; }
+  .sched-new-actions { display: flex; gap: 6px; }
+
+  /* PREV NOTE */
+  .prev-note-card { background: var(--amber-light); border: 1px solid var(--amber); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; }
+  .prev-note-label { font-size: 10px; font-weight: 600; letter-spacing: 0.07em; color: #B07A0A; text-transform: uppercase; margin-bottom: 5px; }
+  .prev-note-text { font-size: 13px; color: #5A4000; line-height: 1.6; }
+
+  /* BUTTONS */
+  .start-btn, .finish-btn { width: 100%; padding: 13px; border: none; border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; transition: opacity 0.15s; margin-top: 8px; }
+  .start-btn { background: var(--primary); color: var(--accent); }
+  .finish-btn { background: var(--green); color: white; }
+  .start-btn:active, .finish-btn:active { opacity: 0.85; }
+
+  /* TASKS */
+  .task-input-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .task-input-row input { flex: 1; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text); background: var(--surface); outline: none; }
+  .task-input-row input:focus { border-color: var(--red); }
+  .add-task-btn { padding: 10px 14px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap; }
+  .task-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .task-item:last-child { border-bottom: none; }
+  .task-check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-strong); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; margin-top: 1px; }
+  .task-check.done { background: var(--green); border-color: var(--green); }
+  .task-check.done::after { content: '✓'; color: white; font-size: 12px; font-weight: 600; }
+  .task-text { flex: 1; font-size: 13px; line-height: 1.5; color: var(--text); }
+  .task-text.done { color: var(--green); }
+  .task-del { background: none; border: none; color: var(--text-muted); font-size: 17px; cursor: pointer; padding: 0 3px; }
+
+  /* NEXT NOTE */
+  .next-note-wrap textarea { width: 100%; min-height: 90px; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; line-height: 1.6; color: var(--text); background: var(--surface); resize: none; outline: none; }
+  .next-note-wrap textarea:focus { border-color: var(--amber); }
+  .autosave-msg { font-size: 11px; color: var(--text-muted); text-align: right; margin-top: 4px; min-height: 16px; }
+
+  /* HISTORY */
+  .history-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .history-date { font-size: 12px; color: var(--text-muted); font-family: 'DM Mono', monospace; margin-bottom: 4px; }
+  .history-stat { display: inline-block; background: var(--green-light); color: var(--green); font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; margin-left: 8px; }
+  .h-task-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-mid); padding: 2px 0; }
+  .h-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .h-dot.done { background: var(--green); }
+  .h-dot.todo { background: var(--border-strong); }
+  .h-note { margin-top: 10px; padding: 8px 10px; background: var(--amber-light); border-radius: var(--radius-sm); font-size: 11px; color: #7A5800; border-left: 3px solid var(--amber); line-height: 1.5; }
+  /* PHONES */
+  .phone-list { display: flex; flex-direction: column; gap: 6px; }
+  .phone-item { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .phone-info { flex: 1; min-width: 0; }
+  .phone-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .phone-num { font-size: 12px; font-family: 'DM Mono', monospace; color: var(--text-muted); margin-top: 2px; }
+  .phone-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .phone-action-btn { width: 32px; height: 32px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; transition: opacity 0.15s; }
+  .phone-action-btn:active { opacity: 0.7; }
+  .phone-call { background: var(--green-light); }
+  .phone-wp { background: #DCF8C6; }
+  .phone-del { background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; }
+  .phone-add-row { display: flex; gap: 6px; margin-top: 8px; }
+  .phone-add-row input { flex: 1; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 13px; font-family: 'DM Sans', sans-serif; background: var(--surface); outline: none; }
+  .phone-add-row input:nth-child(1) { flex: 1.5; }
+  .phone-add-btn { padding: 8px 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+
+  .empty-state { text-align: center; color: var(--text-muted); font-size: 13px; padding: 32px 0; }
+</style>
+</head>
+<body>
+
+<!-- HOME SCREEN -->
+<div id="screen-list" class="screen active">
+  <div class="app-header">
+    <div class="app-icon-row">
+      <div class="app-icon">🏪</div>
+      <div>
+        <h1>AtroRoute</h1>
+        <div class="sub" id="list-sub">25 mağaza</div>
+      </div>
+    </div>
+    <div class="app-stats">
+      <div class="app-stat"><div class="num" id="home-store-count">25</div><div class="lbl">MAĞAZA</div></div>
+      <div class="app-stat"><div class="num" id="home-visit-count">0</div><div class="lbl">ZİYARET</div></div>
+      <div class="app-stat"><div class="num" id="home-task-count">0</div><div class="lbl">GÖREV</div></div>
+    </div>
+    <div class="sync-indicator" id="sync-status"></div>
+  </div>
+  <div class="home-tab-bar">
+    <button class="home-tab-btn active" onclick="switchHomeTab('stores')" id="htab-stores">Mağazalar</button>
+    <button class="home-tab-btn" onclick="switchHomeTab('week')" id="htab-week">Haftalık Program</button>
+  </div>
+  <div class="home-body">
+    <div id="hpanel-stores" class="home-panel active">
+      <div class="search-wrap">
+        <input type="text" id="search-input" placeholder="Mağaza ara..." oninput="renderList()">
+      </div>
+      <div id="store-list"></div>
+    </div>
+    <div id="hpanel-week" class="home-panel">
+      <div id="weekly-program" style="margin-top:4px"></div>
+      <div class="week-hint">Saatleri her mağazanın "Saatler" sekmesinden girebilirsin.</div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL SCREEN -->
+<div id="screen-detail" class="screen">
+  <div class="detail-header">
+    <button class="detail-back" onclick="goBack()">&#8592;</button>
+    <div class="detail-brand" id="d-brand"></div>
+    <div class="detail-name" id="d-name"></div>
+    <div class="detail-stats">
+      <div class="detail-stat"><div class="num" id="d-visit-count">0</div><div class="lbl">ZİYARET</div></div>
+      <div class="detail-stat"><div class="num" id="d-task-done">0</div><div class="lbl">GÖREV TAMAM</div></div>
+    </div>
+    <a id="d-maps-btn" class="maps-btn" href="#" target="_blank">📍 Yandex Harita'da Aç</a>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('visit')" id="tab-visit">Ziyaret</button>
+    <button class="tab-btn" onclick="switchTab('schedule')" id="tab-schedule">Saatler</button>
+    <button class="tab-btn" onclick="switchTab('phones')" id="tab-phones">İletişim</button>
+    <button class="tab-btn" onclick="switchTab('history')" id="tab-history">Geçmiş</button>
+  </div>
+  <div class="detail-body">
+
+    <!-- ZİYARET -->
+    <div id="panel-visit" class="tab-panel active">
+      <div id="prev-note-wrap" style="display:none">
+        <div class="prev-note-card">
+          <div class="prev-note-label">⚠ Önceki ziyaret notu</div>
+          <div class="prev-note-text" id="prev-note-text"></div>
+        </div>
+      </div>
+      <div id="no-visit-block">
+        <div class="section">
+          <div class="section-title">Gelecek ziyaret görevleri</div>
+          <div class="task-input-row">
+            <input type="text" id="pending-task-input" placeholder="Gelecek ziyaret için görev ekle..." onkeydown="if(event.key==='Enter')addPendingTask()">
+            <button class="add-task-btn" onclick="addPendingTask()">+ Ekle</button>
+          </div>
+          <div class="card"><div id="pending-task-list"></div></div>
+        </div>
+        <button class="start-btn" onclick="startVisit()">+ Ziyareti Başlat</button>
+      </div>
+      <div id="active-visit-block" style="display:none">
+        <div class="section">
+          <div class="section-title">Görevler</div>
+          <div class="task-input-row">
+            <input type="text" id="task-input" placeholder="Görev yaz..." onkeydown="if(event.key==='Enter')addTask()">
+            <button class="add-task-btn" onclick="addTask()">+ Ekle</button>
+          </div>
+          <div class="card"><div id="task-list"></div></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Sonraki ziyaret için not</div>
+          <div class="next-note-wrap">
+            <textarea id="next-note" placeholder="Bir sonraki gelişinde kontrol et..." oninput="autoSaveNote()"></textarea>
+          </div>
+          <div class="autosave-msg" id="autosave-msg"></div>
+        </div>
+        <button class="finish-btn" onclick="finishVisit()">✓ Ziyareti Tamamla</button>
+      </div>
+    </div>
+
+    <!-- SAATLER -->
+    <div id="panel-schedule" class="tab-panel">
+      <div class="section">
+        <div class="section-title">Bu mağazanın çalışma saatleri</div>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Girdiğin saatler ana sayfadaki haftalık programda görünür.</p>
+        <div class="sched-grid" id="sched-grid"></div>
+      </div>
+    </div>
+
+    <!-- İLETİŞİM -->
+    <div id="panel-phones" class="tab-panel">
+      <div class="section">
+        <div class="section-title">İletişim Numaraları</div>
+        <div class="phone-list" id="phone-list"></div>
+        <div class="phone-add-row">
+          <input type="text" id="phone-label-input" placeholder="İsim / Pozisyon">
+          <input type="tel" id="phone-num-input" placeholder="Telefon" onkeydown="if(event.key==='Enter')addPhone()">
+          <button class="phone-add-btn" onclick="addPhone()">+ Ekle</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GEÇMİŞ -->
+    <div id="panel-history" class="tab-panel">
+      <div class="section">
+        <div class="section-title">Ziyaret Geçmişi</div>
+        <div id="history-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAPS = {
+  1: 'https://yandex.com.tr/harita/?text=Ulukent+MM+Migros+Manisa',
+  2: 'https://yandex.com.tr/harita/?text=Aliaga+MM+Migros+Izmir',
+  3: 'https://yandex.com.tr/harita/?text=Magnesia+Manisa+MMM+Migros',
+  4: 'https://yandex.com.tr/harita/?text=Karsiyaka+Serinkuyu+Migros+Izmir',
+  5: 'https://yandex.com.tr/harita/?text=Karsiyaka+Izmir+Migros+magaza',
+  6: 'https://yandex.com.tr/harita/?text=Nergiz+Karsiyaka+Migros+Izmir',
+  7: 'https://yandex.com.tr/harita/?text=Mion+Karsiyaka+Carsi+Migros+Izmir',
+  8: 'https://yandex.com.tr/harita/?text=Egekent+Izmir+MM+Migros',
+  9: 'https://yandex.com.tr/harita/?text=Urla+Izmir+MM+Migros',
+  10:'https://yandex.com.tr/harita/?text=Bamboo+AVM+Urla+Migros+Izmir',
+  11:'https://yandex.com.tr/harita/?text=Meydan+AVM+Urla+Migros+Izmir',
+  12:'https://yandex.com.tr/harita/?text=Besim+Uyal+Caddesi+Urla+Migros+Izmir',
+  13:'https://yandex.com.tr/harita/?text=Guzelbahce+Izmir+MM+Migros',
+  14:'https://yandex.com.tr/harita/?text=Merkez+Guzelbahce+Migros+Izmir',
+  15:'https://yandex.com.tr/harita/?text=Guzelbahce+Macrocenter+Migros+Izmir',
+  16:'https://yandex.com.tr/harita/?text=Kahramandere+Guzelbahce+Migros+Izmir',
+  17:'https://yandex.com.tr/harita/?text=Adatepe+Buca+Migros+Izmir',
+  18:'https://yandex.com.tr/harita/?text=CarrefourSA+Ornukkoy+Izmir',
+  19:'https://yandex.com.tr/harita/?text=CarrefourSA+Parkyasam+Atasehir+Izmir',
+  20:'https://yandex.com.tr/harita/?text=Watsons+Efesus+Outlet+Center+Izmir',
+  21:'https://yandex.com.tr/harita/?text=Watsons+Novada+Menemen+Izmir',
+  22:'https://yandex.com.tr/harita/?text=Watsons+Karsiyaka+Carsi+Izmir',
+  23:'https://yandex.com.tr/harita/?text=Watsons+Selway+Outlet+Izmir',
+  24:'https://yandex.com.tr/harita/?text=Rossmann+Karsiyaka+2+Izmir',
+  25:'https://yandex.com.tr/harita/?text=Rossmann+Karsiyaka+Izmir'
+};
+
+const STORES = [
+  {id:1, brand:'MİGROS',   name:'ULUKENT MM MİGROS'},
+  {id:2, brand:'MİGROS',   name:'ALİAĞA MM MİGROS'},
+  {id:3, brand:'MİGROS',   name:'MAGNESİA MANİSA MMM MİGROS'},
+  {id:4, brand:'MİGROS',   name:'KARŞIYAKA SERİNKUYU M'},
+  {id:5, brand:'MİGROS',   name:'KARŞIYAKA İZMİR MAĞAZASI'},
+  {id:6, brand:'MİGROS',   name:'NERGİZ KARŞIYAKA M MİGROS'},
+  {id:7, brand:'MİGROS',   name:'MION KARŞIYAKA ÇARŞI İZMİR'},
+  {id:8, brand:'MİGROS',   name:'EGEkent İZMİR MM MİGROS'},
+  {id:9, brand:'MİGROS',   name:'URLA İZMİR MM MİGROS'},
+  {id:10,brand:'MİGROS',   name:'BAMBOO AVM URLA MM MİGROS'},
+  {id:11,brand:'MİGROS',   name:'MEYDAN AVM URLA İZMİR M MİGROS'},
+  {id:12,brand:'MİGROS',   name:'BESİM UYAL CD URLA İZMİR MM'},
+  {id:13,brand:'MİGROS',   name:'GÜZELBahçe İZMİR MM MİGROS'},
+  {id:14,brand:'MİGROS',   name:'MERKEZ GÜZELBahçe İZMİR M'},
+  {id:15,brand:'MİGROS',   name:'GÜZELBahçe MACROCENTER İZMİR'},
+  {id:16,brand:'MİGROS',   name:'KAHRAMANDERE GÜZELBahçe İZMİRM'},
+  {id:17,brand:'MİGROS',   name:'ADATEPE MAH.BUCA İZMİR M'},
+  {id:18,brand:'CARREFOUR',name:'İzmir Örnekköy Süper'},
+  {id:19,brand:'CARREFOUR',name:'İzmir Parkyaşam Ataşehir Süper'},
+  {id:20,brand:'WATSONS',  name:'WATSONS EFESUS OUTLET CENTER'},
+  {id:21,brand:'WATSONS',  name:'WATSONS NOVADA MENEMEN'},
+  {id:22,brand:'WATSONS',  name:'WATSONS KARŞIYAKA ÇARŞI'},
+  {id:23,brand:'WATSONS',  name:'WATSONS SELWAY OUTLET'},
+  {id:24,brand:'ROSSMANN', name:'ROSSMANN KARŞIYAKA 2'},
+  {id:25,brand:'ROSSMANN', name:'ROSSMAN KARŞIYAKA'}
+];
+const DAYS     = ['Pzt','Sal','Çar','Per','Cum','Cmt'];
+const DAY_FULL = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const EMOJI    = {'MİGROS':'🛒','CARREFOUR':'🏪','WATSONS':'💄','ROSSMANN':'🌿'};
+const ICON_BG  = {'MİGROS':'#FDECEA','CARREFOUR':'#E8F4FD','WATSONS':'#FEF5E7','ROSSMANN':'#F0F9F0'};
+
+const SK = 'magaza_v3';
+let state = {}, currentId = null, saveTimer = null;
+
+// ═══ GOOGLE SHEETS SYNC ═══
+// Aşağıdaki URL'yi Apps Script web uygulaması URL'si ile değiştir!
+const SYNC_URL = 'https://script.google.com/macros/s/AKfycbw3tbFBNt1SkErjvdm4yRk_kVi0F10C0_-F5GyZTU4IWmHMHMhWmuBQhB61cC_yBUg/exec'; // <-- BURAYA APPS SCRIPT URL'Nİ YAPIŞTIR
+
+let syncStatus = '';
+function showSync(msg, type) {
+  const el = document.getElementById('sync-status');
+  if (el) {
+    el.textContent = msg;
+    el.className = 'sync-indicator ' + (type||'');
+    clearTimeout(window._syncFade);
+    if (type === 'ok') window._syncFade = setTimeout(() => { el.textContent = ''; el.className = 'sync-indicator'; }, 3000);
+  }
+}
+
+async function load() {
+  // 1) localStorage'dan hemen yükle (hızlı açılış)
+  try { state = JSON.parse(localStorage.getItem(SK)||'{}'); } catch(e) { state = {}; }
+  renderList();
+
+  // 2) Buluttan çek (varsa)
+  if (!SYNC_URL) return;
+  showSync('Senkronize ediliyor...', 'loading');
+  try {
+    const r = await fetch(SYNC_URL);
+    const j = await r.json();
+    if (j.success && j.data && j.data !== '{}') {
+      const cloud = JSON.parse(j.data);
+      // Cloud daha güncel mi kontrol et
+      const localTs = state._ts || 0;
+      const cloudTs = cloud._ts || 0;
+      if (cloudTs > localTs) {
+        state = cloud;
+        localStorage.setItem(SK, JSON.stringify(state));
+        renderList();
+        showSync('Buluttan yüklendi ✓', 'ok');
+      } else {
+        showSync('Güncel ✓', 'ok');
+      }
+    } else {
+      showSync('Güncel ✓', 'ok');
+    }
+  } catch(e) {
+    showSync('Çevrimdışı mod', 'err');
+  }
+}
+
+function save() {
+  state._ts = Date.now();
+  localStorage.setItem(SK, JSON.stringify(state));
+  // Buluta da gönder (debounced)
+  clearTimeout(window._cloudSave);
+  window._cloudSave = setTimeout(syncToCloud, 2000);
+}
+
+async function syncToCloud() {
+  if (!SYNC_URL) return;
+  showSync('Kaydediliyor...', 'loading');
+  try {
+    await fetch(SYNC_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(state)
+    });
+    showSync('Kaydedildi ✓', 'ok');
+  } catch(e) {
+    showSync('Kayıt hatası — tekrar denenecek', 'err');
+  }
+}
+
+function getS(id) {
+  const k='s'+id;
+  if(!state[k]) state[k]={visits:[],pendingNote:'',activeVisit:null,schedule:{},phones:[],pendingTasks:[]};
+  if(!state[k].pendingTasks) state[k].pendingTasks=[];
+  if(!state[k].phones) state[k].phones=[];
+  if(!state[k].schedule) state[k].schedule={};
+  return state[k];
+}
+function todayStr() { return new Date().toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+function todayIdx() { const d=new Date().getDay(); return d===0?-1:d-1; }
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function calcDur(s,e) {
+  if(!s||!e) return '';
+  const [sh,sm]=s.split(':').map(Number);
+  const [eh,em]=e.split(':').map(Number);
+  let diff=(eh*60+em)-(sh*60+sm);
+  if(diff<=0) return '';
+  if(diff>=60){ const h=Math.floor(diff/60); const m=diff%60; return m?h+'sa '+m+'dk':h+'sa'; }
+  return diff+'dk';
+}
+
+/* ── HOME TABS ── */
+function switchHomeTab(tab) {
+  ['stores','week'].forEach(t=>{
+    document.getElementById('htab-'+t).classList.toggle('active',t===tab);
+    document.getElementById('hpanel-'+t).classList.toggle('active',t===tab);
+  });
+  if(tab==='week') renderWeekly();
+}
+
+/* ── STORE LIST ── */
+function renderList() {
+  const q=(document.getElementById('search-input').value||'').toLowerCase();
+  const el=document.getElementById('store-list');
+  el.innerHTML='';
+  const brands=[...new Set(STORES.map(s=>s.brand))];
+  let total=0;
+  brands.forEach(brand=>{
+    const items=STORES.filter(s=>s.brand===brand&&(s.name.toLowerCase().includes(q)||brand.toLowerCase().includes(q)));
+    if(!items.length) return;
+    total+=items.length;
+    const lbl=document.createElement('div');
+    lbl.className='store-group-label'; lbl.textContent=brand;
+    el.appendChild(lbl);
+    items.forEach(store=>{
+      const d=getS(store.id);
+      const hasNote=d.pendingNote&&d.pendingNote.trim();
+      const div=document.createElement('div');
+      div.className='store-item'; div.onclick=()=>openStore(store.id);
+      div.innerHTML=`
+        <div class="store-icon" style="background:${ICON_BG[store.brand]||'#F5F5F5'}">${EMOJI[store.brand]||'🏬'}</div>
+        <div class="store-info">
+          <div class="store-name">${store.name}</div>
+          <div class="store-brand">${store.brand}${d.activeVisit?' · <span style="color:var(--red)">aktif</span>':''}</div>
+        </div>
+        <div class="store-meta">
+          ${d.visits.length?`<span class="visit-count">${d.visits.length}</span>`:''}
+          ${hasNote?'<span class="note-dot"></span>':''}
+          <span class="chevron">›</span>
+        </div>`;
+      el.appendChild(div);
+    });
+  });
+  document.getElementById('list-sub').textContent=q?`${total} sonuç`:`${STORES.length} mağaza`;
+  updateHomeStats();
+}
+function updateHomeStats() {
+  let visits=0, tasks=0;
+  STORES.forEach(s=>{
+    const d=getS(s.id);
+    visits+=d.visits.length;
+    tasks+=d.visits.reduce((a,v)=>a+(v.tasks||[]).filter(t=>t.done).length,0);
+  });
+  const vc=document.getElementById('home-visit-count');
+  const tc=document.getElementById('home-task-count');
+  if(vc) vc.textContent=visits;
+  if(tc) tc.textContent=tasks;
+}
+
+/* ── WEEKLY PROGRAM ── */
+function renderWeekly() {
+  const ti=todayIdx();
+  const cont=document.getElementById('weekly-program');
+  cont.innerHTML='';
+  DAYS.forEach((day,di)=>{
+    const entries=[];
+    STORES.forEach(store=>{
+      let slots=getS(store.id).schedule[di]||[];
+      if(!Array.isArray(slots)&&slots.start) slots=[slots];
+      slots.forEach((sl,si)=>{ if(sl.start) entries.push({store,start:sl.start,end:sl.end||'',proj:sl.proj||'',slotIdx:si,dayIdx:di}); });
+    });
+    entries.sort((a,b)=>a.start.localeCompare(b.start));
+    const isToday=di===ti;
+    const block=document.createElement('div');
+    block.className='week-day-block';
+    const hdrCls=isToday?' is-today':'';
+    block.innerHTML=`
+      <div class="week-day-header${hdrCls}">
+        <span class="week-day-name${isToday?' today':''}">${DAY_FULL[di]}</span>
+        <span class="week-store-count">${entries.length} mağaza</span>
+      </div>
+      <div id="wrows-${di}"></div>`;
+    cont.appendChild(block);
+    const rowsEl=block.querySelector('#wrows-'+di);
+    if(!entries.length){
+      rowsEl.innerHTML='<div class="week-no-stores">Henüz saat girilmedi</div>';
+    } else {
+      entries.forEach(e=>{
+        const vKey='wv_'+e.store.id+'_'+di+'_'+e.slotIdx;
+        const visited=state[vKey]||false;
+        const r=document.createElement('div');
+        r.className='week-store-row'+(visited?' visited':'');
+        const pc=e.proj==='P&G'?'png':e.proj==='Mars'?'mars':e.proj==='Bebeto'?'bebeto':e.proj==='Yummate'?'yummate':'both';
+        const projBadge=e.proj?`<span class="sched-slot-proj ${pc}" style="font-size:10px">${e.proj}</span>`:'';
+        r.innerHTML=`
+          <div class="week-visit-check ${visited?'done':''}" data-vkey="${vKey}"></div>
+          <span class="week-store-emoji">${EMOJI[e.store.brand]||'🏬'}</span>
+          <div class="week-store-info" data-storeid="${e.store.id}">
+            <div class="week-store-name">${e.store.name}</div>
+            <div class="week-store-time">${e.start}${e.end?' – '+e.end:''} ${e.end?'<span style="color:var(--green);font-family:DM Sans,sans-serif;font-weight:500">'+calcDur(e.start,e.end)+'</span>':''} ${projBadge}</div>
+          </div>`;
+        // Check tıklama
+        r.querySelector('.week-visit-check').addEventListener('click',function(ev){
+          ev.stopPropagation();
+          const k=this.getAttribute('data-vkey');
+          state[k]=!state[k];
+          save();
+          renderWeekly();
+        });
+        // Satıra tıklama -> mağaza sayfası
+        r.querySelector('.week-store-info').addEventListener('click',function(){
+          const sid=parseInt(this.getAttribute('data-storeid'));
+          openStore(sid);
+        });
+        rowsEl.appendChild(r);
+      });
+    }
+  });
+}
+
+/* ── PENDING TASKS (ziyaret başlatmadan) ── */
+function renderPendingTasks() {
+  const d=getS(currentId);
+  const tasks=d.pendingTasks||[];
+  const el=document.getElementById('pending-task-list');
+  if(!el) return;
+  if(!tasks.length){ el.innerHTML='<div style="font-size:12px;color:var(--text-muted);padding:6px 0;text-align:center">Henüz görev yok.</div>'; return; }
+  el.innerHTML=tasks.map((t,i)=>`
+    <div class="task-item">
+      <div class="task-check ${t.done?'done':''}" onclick="togglePendingTask(${i})"></div>
+      <div class="task-text ${t.done?'done':''}">${esc(t.text)}</div>
+      <button class="task-del" onclick="delPendingTask(${i})">×</button>
+    </div>`).join('');
+}
+function addPendingTask() {
+  const inp=document.getElementById('pending-task-input');
+  const txt=inp.value.trim(); if(!txt) return;
+  const d=getS(currentId);
+  if(!d.pendingTasks) d.pendingTasks=[];
+  d.pendingTasks.push({text:txt,done:false});
+  inp.value=''; save(); renderPendingTasks();
+}
+function togglePendingTask(i) {
+  const d=getS(currentId);
+  d.pendingTasks[i].done=!d.pendingTasks[i].done;
+  save(); renderPendingTasks();
+}
+function delPendingTask(i) {
+  const d=getS(currentId);
+  d.pendingTasks.splice(i,1);
+  save(); renderPendingTasks();
+}
+
+/* ── OPEN STORE ── */
+function openStore(id) {
+  currentId=id;
+  const store=STORES.find(s=>s.id===id);
+  const d=getS(id);
+  document.getElementById('d-brand').textContent=store.brand;
+  document.getElementById('d-name').textContent=store.name;
+  const mapsBtn=document.getElementById('d-maps-btn');
+  mapsBtn.href=MAPS[id]||'https://yandex.com.tr/harita/?text='+encodeURIComponent(store.name+' '+store.brand);
+  updateStats();
+  const pnw=document.getElementById('prev-note-wrap');
+  if(d.pendingNote&&d.pendingNote.trim()){
+    pnw.style.display='';
+    document.getElementById('prev-note-text').textContent=d.pendingNote;
+  } else { pnw.style.display='none'; }
+  if(d.activeVisit){ showActive(); }
+  else { document.getElementById('no-visit-block').style.display=''; document.getElementById('active-visit-block').style.display='none'; }
+  renderSched(); renderPhones(); renderHistory(); renderPendingTasks();
+  switchTab('visit');
+  document.getElementById('screen-list').classList.remove('active');
+  document.getElementById('screen-detail').classList.add('active');
+}
+function goBack() {
+  document.getElementById('screen-detail').classList.remove('active');
+  document.getElementById('screen-list').classList.add('active');
+  renderList();
+}
+
+/* ── DETAIL TABS ── */
+function switchTab(tab) {
+  ['visit','schedule','phones','history'].forEach(t=>{
+    document.getElementById('tab-'+t).classList.toggle('active',t===tab);
+    document.getElementById('panel-'+t).classList.toggle('active',t===tab);
+  });
+}
+
+/* ── VISIT ── */
+function startVisit() {
+  const d=getS(currentId);
+  // pendingTasks'ı yeni ziyaretin görevlerine ekle (tamamlanmamış olanlar)
+  const carry=(d.pendingTasks||[]).filter(t=>!t.done).map(t=>({text:t.text,done:false}));
+  d.activeVisit={date:todayStr(),tasks:carry,nextNote:''};
+  save(); showActive();
+}
+function showActive() {
+  document.getElementById('no-visit-block').style.display='none';
+  document.getElementById('active-visit-block').style.display='';
+  document.getElementById('next-note').value=getS(currentId).activeVisit.nextNote||'';
+  renderTasks();
+}
+function renderTasks() {
+  const tasks=(getS(currentId).activeVisit||{}).tasks||[];
+  const el=document.getElementById('task-list');
+  if(!tasks.length){ el.innerHTML='<div style="font-size:12px;color:var(--text-muted);padding:6px 0;text-align:center">Henüz görev yok.</div>'; return; }
+  el.innerHTML=tasks.map((t,i)=>`
+    <div class="task-item">
+      <div class="task-check ${t.done?'done':''}" onclick="toggleTask(${i})"></div>
+      <div class="task-text ${t.done?'done':''}">${esc(t.text)}</div>
+      <button class="task-del" onclick="delTask(${i})">×</button>
+    </div>`).join('');
+}
+function addTask() {
+  const inp=document.getElementById('task-input');
+  const txt=inp.value.trim(); if(!txt) return;
+  getS(currentId).activeVisit.tasks.push({text:txt,done:false});
+  inp.value=''; save(); renderTasks(); updateStats();
+}
+function toggleTask(i) {
+  const t=getS(currentId).activeVisit.tasks; t[i].done=!t[i].done; save(); renderTasks(); updateStats();
+}
+function delTask(i) { getS(currentId).activeVisit.tasks.splice(i,1); save(); renderTasks(); }
+function autoSaveNote() {
+  getS(currentId).activeVisit.nextNote=document.getElementById('next-note').value;
+  clearTimeout(saveTimer);
+  const msg=document.getElementById('autosave-msg'); msg.textContent='kaydediliyor...';
+  saveTimer=setTimeout(()=>{ save(); msg.textContent='kaydedildi ✓'; setTimeout(()=>msg.textContent='',1500); },700);
+}
+function finishVisit() {
+  const d=getS(currentId);
+  if(!d.activeVisit) return;
+  const v=d.activeVisit;
+  if(!v.tasks.length&&!confirm('Görev eklenmedi. Tamamlamak istiyor musun?')) return;
+  d.visits.unshift({date:v.date,tasks:v.tasks,nextNote:v.nextNote||''});
+  d.pendingNote=v.nextNote||'';
+  // Sonraki ziyaret notunu kalıcı görev olarak ekle
+  if(v.nextNote&&v.nextNote.trim()){
+    if(!d.pendingTasks) d.pendingTasks=[];
+    d.pendingTasks.push({text:v.nextNote.trim(),done:false});
+  }
+  // Tamamlanan görevleri pendingTasks'ta işaretle
+  v.tasks.forEach(t=>{
+    if(t.done){
+      const pt=(d.pendingTasks||[]).find(p=>p.text===t.text&&!p.done);
+      if(pt) pt.done=true;
+    }
+  });
+  d.activeVisit=null; save();
+  document.getElementById('active-visit-block').style.display='none';
+  document.getElementById('no-visit-block').style.display='';
+  const pnw=document.getElementById('prev-note-wrap');
+  if(d.pendingNote.trim()){ pnw.style.display=''; document.getElementById('prev-note-text').textContent=d.pendingNote; }
+  else { pnw.style.display='none'; }
+  updateStats(); renderHistory();
+}
+function updateStats() {
+  const d=getS(currentId);
+  const done=d.visits.reduce((a,v)=>a+(v.tasks||[]).filter(t=>t.done).length,0);
+  document.getElementById('d-visit-count').textContent=d.visits.length;
+  document.getElementById('d-task-done').textContent=done;
+}
+
+/* ── SCHED (per store) — multi-slot + project ── */
+function renderSched() {
+  const d=getS(currentId), ti=todayIdx();
+  const grid=document.getElementById('sched-grid'); grid.innerHTML='';
+  DAYS.forEach((day,i)=>{
+    let slots=d.schedule[i]||[];
+    // migrate old single-slot format {start,end} -> array
+    if(!Array.isArray(slots)&&slots.start){ slots=[slots]; d.schedule[i]=slots; }
+    const isToday=i===ti;
+    const block=document.createElement('div'); block.className='sched-day-block';
+    let slotsHtml='';
+    slots.forEach((sl,si)=>{
+      const pc=sl.proj==='P&G'?'png':sl.proj==='Mars'?'mars':sl.proj==='Bebeto'?'bebeto':sl.proj==='Yummate'?'yummate':'both';
+      slotsHtml+=`<div class="sched-slot">
+        <span class="sched-slot-time">${sl.start} – ${sl.end||'?'}</span>
+        <span class="sched-slot-proj ${pc}">${sl.proj||''}</span>
+        <button class="sched-slot-del" onclick="delSlot(${i},${si})">×</button>
+      </div>`;
+    });
+    if(!slots.length) slotsHtml='<div style="padding:10px 14px;font-size:12px;color:var(--text-muted);font-style:italic">Henüz saat girilmedi</div>';
+    block.innerHTML=`
+      <div class="sched-day-title">
+        <span class="sched-day-label${isToday?' today':''}">${day} – ${DAY_FULL[i]}</span>
+        <button class="sched-add-btn" onclick="showAddSlot(${i})">+ Ekle</button>
+      </div>
+      ${slotsHtml}
+      <div id="sched-new-${i}" style="display:none"></div>`;
+    grid.appendChild(block);
+  });
+}
+
+function showAddSlot(i) {
+  const el=document.getElementById('sched-new-'+i);
+  el.style.display='';
+  window['_proj_'+i]=null;
+  el.innerHTML=`
+    <div class="sched-new-row">
+      <div class="time-inline">
+        <input type="time" id="tns-${i}" placeholder="Başlangıç">
+        <span class="time-sep">–</span>
+        <input type="time" id="tne-${i}" placeholder="Bitiş">
+      </div>
+      <div class="sched-proj-btns">
+        <button class="proj-btn" id="pb-png-${i}" onclick="selProj(${i},'P&G')">P&G</button>
+        <button class="proj-btn" id="pb-mars-${i}" onclick="selProj(${i},'Mars')">Mars</button>
+        <button class="proj-btn" id="pb-bebeto-${i}" onclick="selProj(${i},'Bebeto')">Bebeto</button>
+        <button class="proj-btn" id="pb-yummate-${i}" onclick="selProj(${i},'Yummate')">Yummate</button>
+      </div>
+      <div class="sched-new-actions">
+        <button class="time-save-btn" onclick="saveSlot(${i})">Kaydet</button>
+        <button class="time-cancel-btn" onclick="cancelSlot(${i})">İptal</button>
+      </div>
+    </div>`;
+}
+
+function selProj(i, proj) {
+  window['_proj_'+i]=proj;
+  const map={'P&G':'png','Mars':'mars','Bebeto':'bebeto','Yummate':'yummate'};
+  ['png','mars','bebeto','yummate'].forEach(k=>{
+    const b=document.getElementById('pb-'+k+'-'+i);
+    if(b) b.className='proj-btn';
+  });
+  const btn=document.getElementById('pb-'+map[proj]+'-'+i);
+  if(btn) btn.classList.add('sel-'+map[proj]);
+}
+
+function saveSlot(i) {
+  const start=document.getElementById('tns-'+i).value;
+  const end=document.getElementById('tne-'+i).value;
+  const proj=window['_proj_'+i];
+  if(!start){ alert('Başlangıç saati giriniz.'); return; }
+  if(!proj){ alert('P&G, Mars veya İkisi seçiniz.'); return; }
+  const d=getS(currentId);
+  if(!Array.isArray(d.schedule[i])) d.schedule[i]=[];
+  d.schedule[i].push({start,end,proj});
+  d.schedule[i].sort((a,b)=>a.start.localeCompare(b.start));
+  save(); renderSched();
+}
+
+function cancelSlot(i) {
+  const el=document.getElementById('sched-new-'+i);
+  if(el){ el.style.display='none'; el.innerHTML=''; }
+}
+
+function delSlot(i, si) {
+  const d=getS(currentId);
+  if(!Array.isArray(d.schedule[i])) return;
+  d.schedule[i].splice(si,1);
+  save(); renderSched();
+}
+
+/* ── PHONES ── */
+function renderPhones() {
+  const d=getS(currentId);
+  const el=document.getElementById('phone-list');
+  if(!d.phones||!d.phones.length){ el.innerHTML='<div style="font-size:12px;color:var(--text-muted);padding:6px 0;text-align:center">Henüz numara eklenmedi.</div>'; return; }
+  el.innerHTML=d.phones.map((p,i)=>{
+    const cleanNum=(p.num||'').replace(/[^0-9+]/g,'');
+    const wpNum=cleanNum.startsWith('0')?'9'+cleanNum.substring(1):cleanNum;
+    return `
+    <div class="phone-item" id="phone-row-${i}">
+      <div class="phone-info">
+        <div class="phone-name">${esc(p.label||'İsimsiz')}</div>
+        <div class="phone-num">${esc(p.num)}</div>
+      </div>
+      <div class="phone-actions">
+        <a href="tel:${cleanNum}" class="phone-action-btn phone-call" title="Ara">📞</a>
+        <a href="https://wa.me/${wpNum}" target="_blank" class="phone-action-btn phone-wp" title="WhatsApp">💬</a>
+        <button class="phone-action-btn" style="background:var(--bg)" onclick="editPhone(${i})" title="Düzenle">✏️</button>
+      </div>
+      <button class="phone-del" onclick="delPhone(${i})">×</button>
+    </div>`;
+  }).join('');
+}
+function editPhone(i) {
+  const d=getS(currentId);
+  const p=d.phones[i];
+  const row=document.getElementById('phone-row-'+i);
+  row.innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+      <input type="text" id="pe-label-${i}" value="${esc(p.label||'')}" placeholder="İsim" style="padding:7px 10px;border:1px solid var(--border-strong);border-radius:6px;font-size:13px;font-family:'DM Sans',sans-serif;outline:none">
+      <input type="tel" id="pe-num-${i}" value="${esc(p.num||'')}" placeholder="Telefon" style="padding:7px 10px;border:1px solid var(--border-strong);border-radius:6px;font-size:13px;font-family:'DM Mono',monospace;outline:none">
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <button class="time-save-btn" onclick="savePhoneEdit(${i})">Kaydet</button>
+      <button class="time-cancel-btn" onclick="renderPhones()">İptal</button>
+    </div>`;
+}
+function savePhoneEdit(i) {
+  const d=getS(currentId);
+  const label=document.getElementById('pe-label-'+i).value.trim();
+  const num=document.getElementById('pe-num-'+i).value.trim();
+  if(!num){ alert('Numara boş olamaz.'); return; }
+  d.phones[i]={label,num};
+  save(); renderPhones();
+}
+function addPhone() {
+  const num=document.getElementById('phone-num-input').value.trim();
+  const label=document.getElementById('phone-label-input').value.trim();
+  if(!num) return;
+  const d=getS(currentId);
+  if(!d.phones) d.phones=[];
+  d.phones.push({num,label});
+  document.getElementById('phone-num-input').value='';
+  document.getElementById('phone-label-input').value='';
+  save(); renderPhones();
+}
+function delPhone(i) {
+  const d=getS(currentId);
+  d.phones.splice(i,1);
+  save(); renderPhones();
+}
+
+/* ── HISTORY ── */
+function renderHistory() {
+  const d=getS(currentId); const el=document.getElementById('history-list');
+  if(!d.visits.length){ el.innerHTML='<div class="empty-state">Henüz ziyaret yok.</div>'; return; }
+  el.innerHTML=d.visits.map(v=>{
+    const done=(v.tasks||[]).filter(t=>t.done).length, total=(v.tasks||[]).length;
+    const tasks=total?(v.tasks||[]).map(t=>`
+      <div class="h-task-row">
+        <div class="h-dot ${t.done?'done':'todo'}"></div>
+        <span style="${t.done?'color:var(--green)':''}">${esc(t.text)}</span>
+      </div>`).join(''):'<div style="font-size:12px;color:var(--text-muted)">Görev eklenmemiş</div>';
+    const note=v.nextNote?`<div class="h-note">📋 ${esc(v.nextNote)}</div>`:'';
+    return `<div class="history-item">
+      <span class="history-date">${v.date}</span>
+      <span class="history-stat">${done}/${total} tamamlandı</span>
+      ${tasks}${note}
+    </div>`;
+  }).join('');
+}
+
+load(); // async — localStorage'dan hemen yükler, sonra buluttan çeker
+</script>
+</body>
+</html>
